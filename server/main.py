@@ -1,8 +1,10 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
-from pydantic import BaseModel
-from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
+from pydantic import BaseModel, Field
+from datetime import datetime, timedelta
+from uuid import uuid4
+from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders, restocking_orders
 
 app = FastAPI(title="Factory Inventory Management System")
 
@@ -89,6 +91,44 @@ class DemandForecast(BaseModel):
     forecasted_demand: int
     trend: str
     period: str
+    # Used by the Restocking tab. Demand SKUs mostly do not exist in
+    # inventory.json, so cost and stock live on the forecast itself
+    # instead of being joined from inventory.
+    unit_cost: float
+    current_stock: int
+
+class RestockingItem(BaseModel):
+    sku: str
+    name: str
+    quantity: int = Field(gt=0)
+    unit_price: float = Field(ge=0)
+
+class CreateRestockingOrderRequest(BaseModel):
+    items: List[RestockingItem] = Field(min_length=1)
+    budget: float = Field(ge=0)
+
+class RestockingOrder(BaseModel):
+    id: str
+    order_number: str
+    customer: str
+    items: List[dict]
+    status: str
+    order_date: str
+    expected_delivery: str
+    total_value: float
+    lead_time_days: int
+    budget: float
+
+# Supplier lead time in days, keyed by SKU prefix (the part before the dash).
+# Values are fixed demo data; unknown prefixes fall back to DEFAULT_LEAD_TIME_DAYS.
+LEAD_TIME_DAYS = {
+    "WDG": 7, "BRG": 10, "GSK": 5, "MTR": 21, "FLT": 7,
+    "VLV": 14, "PSU": 18, "SNR": 12, "CTL": 28,
+}
+DEFAULT_LEAD_TIME_DAYS = 14
+
+def lead_time_for_sku(sku: str) -> int:
+    return LEAD_TIME_DAYS.get(sku.split("-")[0], DEFAULT_LEAD_TIME_DAYS)
 
 class BacklogItem(BaseModel):
     id: str
@@ -165,6 +205,35 @@ def get_order(order_id: str):
 def get_demand_forecasts():
     """Get demand forecasts"""
     return demand_forecasts
+
+@app.get("/api/restocking/orders", response_model=List[RestockingOrder])
+def get_restocking_orders():
+    """Get restocking orders submitted in this server session"""
+    return restocking_orders
+
+@app.post("/api/restocking/orders", response_model=RestockingOrder, status_code=201)
+def create_restocking_order(request: CreateRestockingOrderRequest):
+    """Submit a restocking order built from the demand forecast"""
+    now = datetime.now()
+    # The order is only complete when the slowest item arrives, so the
+    # order-level lead time is the max of the item lead times.
+    lead_time = max(lead_time_for_sku(item.sku) for item in request.items)
+    items = [item.model_dump() for item in request.items]
+    order = {
+        "id": str(uuid4()),
+        # RST- prefix keeps these visually distinct from customer ORD- numbers.
+        "order_number": f"RST-2025-{len(restocking_orders) + 1:04d}",
+        "customer": "Internal Restocking",
+        "items": items,
+        "status": "Submitted",
+        "order_date": now.isoformat(timespec="seconds"),
+        "expected_delivery": (now + timedelta(days=lead_time)).isoformat(timespec="seconds"),
+        "total_value": round(sum(i["quantity"] * i["unit_price"] for i in items), 2),
+        "lead_time_days": lead_time,
+        "budget": request.budget,
+    }
+    restocking_orders.append(order)
+    return order
 
 @app.get("/api/backlog", response_model=List[BacklogItem])
 def get_backlog():
