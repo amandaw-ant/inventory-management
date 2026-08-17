@@ -1,6 +1,7 @@
 export default {
   // Navigation
   nav: {
+    restocking: '補充',
     overview: '概要',
     inventory: '在庫',
     orders: '注文',
@@ -103,6 +104,11 @@ export default {
 
   // Orders
   orders: {
+    submittedOrders: '提出済み注文',
+    noSubmittedOrders: '補充注文はまだ提出されていません',
+    leadTime: 'リードタイム',
+    days: '{n}日',
+    submitted: '提出済み',
     title: '注文',
     description: '顧客注文の表示と管理',
     allOrders: 'すべての注文',
@@ -200,6 +206,7 @@ export default {
 
   // Statuses
   status: {
+    submitted: '提出済み',
     delivered: '配達済み',
     shipped: '出荷済み',
     processing: '処理中',
@@ -207,6 +214,34 @@ export default {
     inStock: '在庫あり',
     lowStock: '在庫僅少',
     adequate: '適量'
+  },
+
+  // Restocking
+  restocking: {
+    title: '補充',
+    description: '予算を設定し、予測不足が最も大きい品目を補充します',
+    budget: '利用可能な予算',
+    allocated: '割当済み',
+    remainingBudget: '残予算',
+    recommendations: '推奨補充',
+    noShortfall: '予測不足の品目はありません',
+    noBudget: '予算を増やすと推奨が表示されます',
+    placeOrder: '注文する',
+    placing: '注文中...',
+    orderPlaced: '注文 {number} を提出しました。確認:',
+    orderFailed: '注文に失敗しました',
+    itemsSelected: '{n}点を選択',
+    columns: {
+      sku: 'SKU',
+      name: '品目',
+      currentStock: '現在庫',
+      forecasted: '予測需要',
+      shortfall: '不足',
+      unitCost: '単価',
+      recommendedQty: '推奨数量',
+      lineTotal: '小計'
+    },
+    totals: '合計'
   },
 
   // Trends
